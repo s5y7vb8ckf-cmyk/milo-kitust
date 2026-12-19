@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة الإدارة | ميلو كاتشت</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --sky: #0284c7; --sky-deep: #0369a1; --sky-navy: #0c4a6e;
+      --sky-soft: #e0f2fe; --sky-tint: #f0f9ff; --bg: #f3f8fc; --surface: #ffffff;
+      --text: #0f172a; --muted: #64748b; --border: #dbeafe;
+      --ok-bg: #ecfdf5; --ok-text: #065f46; --warn-bg: #fffbeb; --warn-text: #92400e;
+      --shadow-sm: 0 4px 16px rgba(2, 132, 199, 0.06);
+      --shadow-bar: 0 14px 34px rgba(12, 74, 110, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --shadow-float: 0 14px 34px rgba(15, 23, 42, 0.14);
+    }
+    * { box-sizing: border-box; font-family: 'IBM Plex Sans Arabic', 'Cairo', sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .app { max-width: 1240px; margin: 0 auto; padding: 14px 18px 44px; }
+
+    .topbar {
+      background: linear-gradient(135deg, #ffffff 0%, #f4faff 55%, #e6f4fe 100%);
+      border: 1px solid rgba(2, 132, 199, 0.24); border-radius: 22px;
+      padding: 13px 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: var(--shadow-bar); margin-bottom: 18px;
+    }
+    .brand h1 { margin: 0; font-family: 'Cairo', sans-serif; font-size: 1.25rem; font-weight: 800; color: var(--sky-navy); }
+    .brand p { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
+    .nav-link { text-decoration: none; background: linear-gradient(135deg, var(--sky) 0%, var(--sky-navy) 100%); color: #fff; padding: 9px 17px; border-radius: 13px; font-weight: 700; font-size: 0.88rem; white-space: nowrap; }
+
+    .tabs { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab-btn {
+      border: 1px solid var(--border); background: #fff; color: var(--sky-navy);
+      padding: 10px 18px; border-radius: 14px; font-family: 'Cairo', sans-serif; font-weight: 800; font-size: 0.92rem; cursor: pointer;
+    }
+    .tab-btn.active { background: linear-gradient(135deg, var(--sky) 0%, var(--sky-navy) 100%); color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(2, 132, 199, 0.22); }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 20px; box-shadow: var(--shadow-sm); margin-bottom: 16px; }
+    .card.hidden { display: none; }
+    .card h2 { margin: 0 0 12px; font-family: 'Cairo', sans-serif; font-size: 1.06rem; color: var(--sky-navy); }
+
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .store-prices-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    label { font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+    input, select { padding: 11px 13px; border: 1px solid var(--border); border-radius: 12px; background: var(--sky-tint); font-size: 0.92rem; outline: none; }
+    input:focus, select:focus { background: #fff; border-color: var(--sky); }
+
+    .dropzone {
+      border: 2px dashed rgba(2, 132, 199, 0.35); background: var(--sky-tint);
+      border-radius: 18px; padding: 22px; text-align: center; cursor: pointer; transition: 0.2s;
+    }
+    .dropzone.dragover { background: var(--sky-soft); border-color: var(--sky-navy); }
+    .dropzone strong { display: block; color: var(--sky-navy); font-size: 1rem; margin-bottom: 4px; }
+    .dropzone span { color: var(--muted); font-size: 0.85rem; }
+
+    .stats-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }
+    .stat { background: var(--sky-tint); border: 1px solid var(--border); border-radius: 15px; padding: 12px; text-align: center; }
+    .stat .v { font-family: 'Cairo', sans-serif; font-size: 1.25rem; font-weight: 800; color: var(--sky-navy); }
+    .stat .l { font-size: 0.78rem; color: var(--muted); }
+
+    .alerts { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .alert { padding: 9px 13px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; }
+    .alert.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .alert.warn { background: var(--warn-bg); color: var(--warn-text); }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .btn { border: none; border-radius: 13px; padding: 11px 18px; font-family: 'Cairo', sans-serif; font-weight: 700; cursor: pointer; background: linear-gradient(135deg, var(--sky) 0%, var(--sky-navy) 100%); color: #fff; }
+    .btn.secondary { background: #e0f2fe; color: var(--sky-navy); }
+    .btn.danger { background: #fee2e2; color: #b91c1c; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 16px; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; background: #fff; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+    th { background: var(--sky-tint); color: var(--sky-navy); font-weight: 800; }
+    .pill-dup { background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 99px; font-size: 0.76rem; font-weight: 700; }
+    .pill-new { background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 99px; font-size: 0.76rem; font-weight: 700; }
+
+    .modal { position: fixed; inset: 0; background: rgba(12, 74, 110, 0.36); backdrop-filter: blur(8px); display: grid; place-items: center; padding: 18px; z-index: 250; }
+    .modal.hidden { display: none; }
+    .modal-card { width: 100%; max-width: 580px; background: #fff; border: 1px solid var(--border); border-radius: 24px; padding: 22px; box-shadow: var(--shadow-float); }
+    .modal-card h3 { margin: 0 0 8px; font-family: 'Cairo', sans-serif; color: var(--sky-navy); font-size: 1.15rem; font-weight: 800; }
+    .modal-card p { margin: 0 0 12px; color: var(--muted); font-size: 0.9rem; line-height: 1.6; }
+    .dup-list { max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--sky-tint); padding: 10px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .dup-item { background: #fff; border: 1px solid var(--border); border-radius: 11px; padding: 9px 12px; font-size: 0.85rem; }
+    .dup-item strong { color: var(--sky-navy); display: block; margin-bottom: 3px; }
+    .dup-meta { color: var(--muted); font-size: 0.8rem; }
+    .modal-actions { display: flex; gap: 10px; }
+    .modal-actions .btn { flex: 1; }
+
+    .toast { position: fixed; top: 24px; left: 50%; transform: translateX(-50%) translateY(-24px); opacity: 0; pointer-events: none; background: var(--sky-navy); color: #fff; padding: 10px 22px; border-radius: 14px; font-weight: 700; transition: 0.25s; z-index: 300; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 900px) { .store-prices-grid { grid-template-columns: repeat(2, 1fr); } .stats-row { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>لوحة إدارة ميلو كاتشت</h1>
+        <p id="adminStatus">جاهز للمزامنة مع Apps Script</p>
+      </div>
+      <a class="nav-link" href="chat.html">العودة إلى الدردشة</a>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabSingle" type="button" onclick="switchTab('single')">➕ إضافة منتج لحاله</button>
+      <button class="tab-btn" id="tabFile" type="button" onclick="switchTab('file')">📂 رفع ملف وتحليله</button>
+    </div>
+
+    <section class="card" id="panelSingle">
+      <h2>إضافة أو تحديث منتج واحد</h2>
+      <div class="grid">
+        <div class="field"><label>اسم المنتج</label><input id="pName" placeholder="مثال: دجاج أصول مبرد كامل" /></div>
+        <div class="field"><label>الفئة</label><input id="pCat" placeholder="الدواجن" /></div>
+        <div class="field"><label>الوحدة</label><input id="pUnit" placeholder="حبة" /></div>
+      </div>
+      <div class="store-prices-grid" id="singleStoreInputs"></div>
+      <div class="actions">
+        <button class="btn" type="button" onclick="saveSingleProduct()">حفظ المنتج ومزامنته</button>
+        <button class="btn secondary" type="button" onclick="clearSingleForm()">تفريغ الحقول</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="panelFile">
+      <h2>رفع ملف أسعار وتحليله تلقائياً</h2>
+      <input id="fileInput" type="file" accept=".csv,.tsv,.txt,.json,.xlsx,.xls" style="display:none" onchange="handleFileSelected(event)" />
+      <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+        <strong>اضغط لاختيار ملف أو اسحبه هنا</strong>
+        <span>يدعم CSV، TSV، JSON، TXT، XLSX، XLS — يكتشف الأعمدة والمتاجر والتكرار تلقائياً</span>
+      </div>
+
+      <div id="analysisBox" class="hidden">
+        <div class="stats-row">
+          <div class="stat"><div class="v" id="stTotalRows">0</div><div class="l">إجمالي الصفوف</div></div>
+          <div class="stat"><div class="v" id="stValid">0</div><div class="l">أصناف صالحة</div></div>
+          <div class="stat"><div class="v" id="stNew">0</div><div class="l">أصناف جديدة</div></div>
+          <div class="stat"><div class="v" id="stDup">0</div><div class="l">منتجات مكررة</div></div>
+          <div class="stat"><div class="v" id="stStores">0</div><div class="l">متاجر مكتشفة</div></div>
+        </div>
+        <div class="alerts" id="analysisAlerts"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>الحالة</th><th>المنتج</th><th>الفئة</th><th>الوحدة</th><th>الأسعار المكتشفة</th></tr>
+            </thead>
+            <tbody id="previewBody"></tbody>
+          </table>
+        </div>
+        <div class="actions">
+          <button class="btn" id="btnApplyAnalysis" type="button" onclick="applyAnalyzedFile()" disabled>اعتماد ورفع إلى قاعدة البيانات</button>
+          <button class="btn secondary" type="button" onclick="resetFileAnalysis()">إلغاء الملف</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2 style="margin:0;">المنتجات المسجلة (<span id="countLbl">0</span>)</h2>
+        <button class="btn secondary" type="button" onclick="loadInventory()">تحديث الجدول</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>المنتج</th><th>الفئة</th><th>الوحدة</th><th>بنده</th><th>كيو</th><th>لولو ماركت</th><th>الدانوب</th><th>العثيم</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal hidden" id="dupModal">
+    <div class="modal-card">
+      <h3>تم العثور على منتجات موجودة مسبقاً</h3>
+      <p id="dupSummary"></p>
+      <div class="dup-list" id="dupList"></div>
+      <div class="modal-actions">
+        <button class="btn" type="button" onclick="confirmDuplicateUpdate()">تحديث الأسعار</button>
+        <button class="btn danger" type="button" onclick="cancelDuplicateUpdate()">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzInGDxquepE4EqnFlsun01TuIngnXv4mnvSwspUElLxFlvz7iPBlbr31XrRRuc6l-O/exec";
+    const STORES = [
+      'بنده', 'هايبر بنده', 'كيو', 'لولو ماركت', 'الدانوب', 'العثيم',
+      'كارفور', 'التميمي', 'بن داود', 'المزرعة', 'نستو', 'السدحان', 'متجر دواجن أصول'
+    ];
+    const RESERVED_COLS = new Set(['المنتج', 'الفئة', 'الوحدة', 'الحالة', 'المصدر', 'أقل سعر', 'أرخص متجر', 'أعلى سعر', 'فرق السعر', 'product', 'category', 'unit']);
+
+    let inventory = [];
+    let analyzedItems = [];
+    let pendingUploadItems = [];
+    let onConfirmCallback = null;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    function switchTab(mode) {
+      const isSingle = mode === 'single';
+      document.getElementById('tabSingle').classList.toggle('active', isSingle);
+      document.getElementById('tabFile').classList.toggle('active', !isSingle);
+      document.getElementById('panelSingle').classList.toggle('hidden', !isSingle);
+      document.getElementById('panelFile').classList.toggle('hidden', isSingle);
+    }
+
+    function renderSingleStoreInputs() {
+      document.getElementById('singleStoreInputs').innerHTML = STORES.map((s, i) => `
+        <div class="field">
+          <label>${s}</label>
+          <input type="number" step="0.01" min="0" data-store="${s}" id="store_${i}" placeholder="ر.س" />
+        </div>
+      `).join('');
+    }
+
+    function clearSingleForm() {
+      document.getElementById('pName').value = '';
+      document.getElementById('pCat').value = '';
+      document.getElementById('pUnit').value = '';
+      document.querySelectorAll('#singleStoreInputs input').forEach(inp => inp.value = '');
+    }
+
+    function normalizeName(str) {
+      return String(str || '')
+        .toLowerCase()
+        .replace(/[\u064B-\u065F\u0670]/g, '')
+        .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+        .replace(/\s+/g, ' ').trim();
+    }
+
+    function parsePrice(val) {
+      if (val === null || val === undefined || val === '') return null;
+      const cleaned = String(val)
+        .replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+        .replace(/[^\d.]/g, '');
+      const num = parseFloat(cleaned);
+      return (!isNaN(num) && num > 0) ? num : null;
+    }
+
+    function formatPrices(pricesObj) {
+      const entries = Object.entries(pricesObj || {});
+      if (!entries.length) return 'بدون أسعار';
+      return entries.map(([s, p]) => `${s}: ${Number(p).toFixed(2)}`).join(' | ');
+    }
+
+    function saveSingleProduct() {
+      const product = document.getElementById('pName').value.trim();
+      if (!product) return showToast('اكتب اسم المنتج أولاً');
+      const prices = {};
+      document.querySelectorAll('#singleStoreInputs input').forEach(inp => {
+        const p = parsePrice(inp.value);
+        if (p !== null) prices[inp.dataset.store] = p;
+      });
+      if (!Object.keys(prices).length) return showToast('أدخل سعراً واحداً على الأقل لأحد المتاجر');
+
+      const item = {
+        product,
+        category: document.getElementById('pCat').value.trim() || 'عام',
+        unit: document.getElementById('pUnit').value.trim() || 'حبة',
+        prices
+      };
+      checkDuplicatesAndConfirm([item], () => clearSingleForm());
+    }
+
+    const dz = document.getElementById('dropzone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.classList.remove('dragover');
+      if (e.dataTransfer.files?.[0]) analyzeFile(e.dataTransfer.files[0]);
+    });
+
+    function handleFileSelected(e) {
+      if (e.target.files?.[0]) analyzeFile(e.target.files[0]);
+    }
+
+    function splitDelimitedLine(line, delim) {
+      const out = [];
+      let cur = '', inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') { inQuotes = !inQuotes; continue; }
+        if (ch === delim && !inQuotes) { out.push(cur.trim()); cur = ''; continue; }
+        cur += ch;
+      }
+      out.push(cur.trim());
+      return out;
+    }
+
+    function rowsToItems(rows, alerts) {
+      if (!rows.length) return [];
+      const headers = rows[0].map(h => String(h || '').replace(/^\uFEFF/, '').trim());
+      const items = [];
+
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (!row || !row.some(c => String(c || '').trim())) continue;
+        const product = String(row[0] || '').trim();
+        if (!product) { alerts.push(`تم تجاهل الصف ${r + 1} لعدم وجود اسم منتج.`); continue; }
+
+        const prices = {};
+        headers.forEach((h, idx) => {
+          if (idx < 3 || !h || RESERVED_COLS.has(h) || RESERVED_COLS.has(h.toLowerCase())) return;
+          const p = parsePrice(row[idx]);
+          if (p !== null) prices[h] = p;
+        });
+
+        items.push({
+          product,
+          category: String(row[1] || 'عام').trim() || 'عام',
+          unit: String(row[2] || 'حبة').trim() || 'حبة',
+          prices
+        });
+      }
+      return items;
+    }
+
+    async function analyzeFile(file) {
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      const alerts = [];
+      let rows = [];
+
+      try {
+        if (ext === 'xlsx' || ext === 'xls') {
+          if (typeof XLSX === 'undefined') throw new Error('تعذر تحميل محلل Excel');
+          const buf = await file.arrayBuffer();
+          const wb = XLSX.read(buf, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        } else if (ext === 'json') {
+          const text = await file.text();
+          const json = JSON.parse(text);
+          const arr = Array.isArray(json) ? json : (json.items || []);
+          analyzedItems = arr.map(it => ({
+            product: String(it.product || it['المنتج'] || '').trim(),
+            category: String(it.category || it['الفئة'] || 'عام').trim(),
+            unit: String(it.unit || it['الوحدة'] || 'حبة').trim(),
+            prices: it.prices || {}
+          })).filter(it => it.product);
+        } else {
+          const text = await file.text();
+          const lines = text.split(/\r?\n/).filter(l => l.trim());
+          const delim = lines[0]?.includes('\t') ? '\t' : ',';
+          rows = lines.map(l => splitDelimitedLine(l, delim));
+        }
+
+        if (ext !== 'json') analyzedItems = rowsToItems(rows, alerts);
+
+        const existingSet = new Set(inventory.map(it => normalizeName(it.product)));
+        const detectedStores = new Set();
+        let dupCount = 0, newCount = 0;
+
+        analyzedItems.forEach(it => {
+          Object.keys(it.prices || {}).forEach(s => detectedStores.add(s));
+          if (!Object.keys(it.prices || {}).length) alerts.push(`الصنف "${it.product}" لا يحتوي على أسعار رقمية صالحة.`);
+          if (existingSet.has(normalizeName(it.product))) dupCount++; else newCount++;
+        });
+
+        document.getElementById('stTotalRows').textContent = Math.max(0, rows.length ? rows.length - 1 : analyzedItems.length);
+        document.getElementById('stValid').textContent = analyzedItems.length;
+        document.getElementById('stNew').textContent = newCount;
+        document.getElementById('stDup').textContent = dupCount;
+        document.getElementById('stStores').textContent = detectedStores.size;
+
+        document.getElementById('analysisAlerts').innerHTML =
+          `<div class="alert ok">تم تحليل الملف <strong>${file.name}</strong> بنجاح.</div>` +
+          alerts.slice(0, 6).map(a => `<div class="alert warn">${a}</div>`).join('');
+
+        document.getElementById('previewBody').innerHTML = analyzedItems.slice(0, 40).map(it => {
+          const isDup = existingSet.has(normalizeName(it.product));
+          return `<tr>
+            <td><span class="${isDup ? 'pill-dup' : 'pill-new'}">${isDup ? 'مكرر' : 'جديد'}</span></td>
+            <td>${it.product}</td><td>${it.category}</td><td>${it.unit}</td>
+            <td>${formatPrices(it.prices)}</td>
+          </tr>`;
+        }).join('');
+
+        document.getElementById('btnApplyAnalysis').disabled = analyzedItems.length === 0;
+        document.getElementById('analysisBox').classList.remove('hidden');
+      } catch (err) {
+        showToast('تعذر تحليل الملف: ' + err.message);
+      }
+    }
+
+    function applyAnalyzedFile() {
+      if (!analyzedItems.length) return;
+      checkDuplicatesAndConfirm(analyzedItems, () => resetFileAnalysis());
+    }
+
+    function resetFileAnalysis() {
+      analyzedItems = [];
+      document.getElementById('fileInput').value = '';
+      document.getElementById('analysisBox').classList.add('hidden');
+      document.getElementById('btnApplyAnalysis').disabled = true;
+    }
+
+    function checkDuplicatesAndConfirm(itemsToSend, afterSendCb = null) {
+      const existingMap = new Map();
+      inventory.forEach(it => existingMap.set(normalizeName(it.product), it));
+
+      const duplicates = [];
+      itemsToSend.forEach(item => {
+        const key = normalizeName(item.product);
+        if (existingMap.has(key)) duplicates.push({ existing: existingMap.get(key), incoming: item });
+      });
+
+      if (!duplicates.length) {
+        pushPrices(itemsToSend, afterSendCb);
+        return;
+      }
+
+      pendingUploadItems = itemsToSend;
+      onConfirmCallback = afterSendCb;
+      document.getElementById('dupSummary').textContent =
+        `يوجد ${duplicates.length} منتج مطابق في قاعدة البيانات من أصل ${itemsToSend.length}. اختر تحديث الأسعار أو إلغاء.`;
+      document.getElementById('dupList').innerHTML = duplicates.slice(0, 25).map(d => `
+        <div class="dup-item">
+          <strong>${d.incoming.product}</strong>
+          <div class="dup-meta">السابق: ${formatPrices(d.existing.prices)}</div>
+          <div class="dup-meta">الجديد: ${formatPrices(d.incoming.prices)}</div>
+        </div>
+      `).join('');
+      document.getElementById('dupModal').classList.remove('hidden');
+    }
+
+    function confirmDuplicateUpdate() {
+      const items = pendingUploadItems;
+      const cb = onConfirmCallback;
+      pendingUploadItems = []; onConfirmCallback = null;
+      document.getElementById('dupModal').classList.add('hidden');
+      if (items.length) pushPrices(items, cb);
+    }
+
+    function cancelDuplicateUpdate() {
+      pendingUploadItems = []; onConfirmCallback = null;
+      document.getElementById('dupModal').classList.add('hidden');
+      showToast('تم إلغاء العملية دون تعديل');
+    }
+
+    async function pushPrices(itemsToSend, cb = null) {
+      await fetch(SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ type: 'upsert_prices', items: itemsToSend })
+      });
+      showToast(`تم إرسال ${itemsToSend.length} صنف لتحديث قاعدة البيانات`);
+      if (cb) cb();
+      setTimeout(loadInventory, 1200);
+    }
+
+    function fetchPricesJsonp(timeoutMs = 8000) {
+      return new Promise((resolve, reject) => {
+        const cbName = 'miloAdminCb_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+        const script = document.createElement('script');
+        const timer = setTimeout(() => { cleanup(); reject(new Error('timeout')); }, timeoutMs);
+        function cleanup() { clearTimeout(timer); delete window[cbName]; if (script.parentNode) script.parentNode.removeChild(script); }
+        window[cbName] = (data) => { cleanup(); resolve(data); };
+        script.onerror = () => { cleanup(); reject(new Error('error')); };
+        script.src = `${SCRIPT_URL}?action=prices&callback=${cbName}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function loadInventory() {
+      document.getElementById('adminStatus').textContent = 'جاري الجلب...';
+      let data = null;
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=prices`, { cache: 'no-store' });
+        data = await res.json();
+      } catch (_) {
+        try { data = await fetchPricesJsonp(); }
+        catch (e) { document.getElementById('adminStatus').textContent = 'تعذر الاتصال بالرابط'; return; }
+      }
+      if (data && data.status === 'ok') {
+        inventory = data.items || [];
+        document.getElementById('countLbl').textContent = inventory.length;
+        document.getElementById('adminStatus').textContent = `متصل • ${inventory.length} منتج`;
+        document.getElementById('inventoryBody').innerHTML = inventory.map(it => `
+          <tr>
+            <td>${it.product}</td><td>${it.category || '-'}</td><td>${it.unit || '-'}</td>
+            <td>${it.prices?.['بنده'] ?? '-'}</td><td>${it.prices?.['كيو'] ?? '-'}</td>
+            <td>${it.prices?.['لولو ماركت'] ?? '-'}</td><td>${it.prices?.['الدانوب'] ?? '-'}</td>
+            <td>${it.prices?.['العثيم'] ?? '-'}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    renderSingleStoreInputs();
+    loadInventory();
+  </script>
+</body>
+</html>
